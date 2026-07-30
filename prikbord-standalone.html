@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prikbord</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+
+  .jb-prikbord{padding:56px 24px;background:#E7E3DA;font-family:'Inter',sans-serif;}
+  .jb-prikbord-inner{max-width:720px;margin:0 auto;text-align:center;}
+  .jb-prikbord-title{font-family:'Archivo',sans-serif;font-size:clamp(22px,3vw,30px);color:#1B2A6B;margin:0 0 24px;font-weight:600;}
+  .jb-prikbord-contact{display:flex;gap:12px;justify-content:center;margin-bottom:40px;flex-wrap:wrap;}
+  .jb-prikbord-btn{font-family:'Inter',sans-serif;font-size:14px;font-weight:600;padding:12px 24px;border-radius:999px;background:#1B2A6B;color:#E7E3DA;text-decoration:none;display:inline-block;transition:opacity .2s;}
+  .jb-prikbord-btn:hover{opacity:.85;}
+  .jb-prikbord-btn-outline{background:transparent;color:#1B2A6B;border:1.5px solid #1B2A6B;}
+
+  .jb-board{
+    position:relative;width:100%;min-height:420px;
+    background-image:radial-gradient(circle, rgba(27,42,107,0.1) 1px, transparent 1px);
+    background-size:16px 16px;
+    background-color:#f5f2ea;
+    border:1px solid rgba(27,42,107,0.15);
+    border-radius:12px;
+    margin-bottom:24px;
+    overflow:hidden;
+  }
+  @media (max-width:600px){ .jb-board{min-height:560px;} }
+
+  .jb-note{
+    position:absolute;width:130px;
+    background:var(--jb-note-color,#fff);
+    padding:16px 12px 18px;
+    font-family:'Inter',sans-serif;
+    font-size:12.5px;
+    line-height:1.4;
+    color:#1B2A6B;
+    box-shadow:0 4px 10px rgba(0,0,0,0.15);
+    word-wrap:break-word;
+    opacity:0;
+    animation:jb-note-in .4s ease forwards;
+  }
+  @keyframes jb-note-in{
+    from{opacity:0;transform:translateY(6px) scale(.96) rotate(var(--jb-note-rot));}
+    to{opacity:1;transform:translateY(0) scale(1) rotate(var(--jb-note-rot));}
+  }
+  .jb-note::before{
+    content:'';
+    position:absolute;top:-6px;left:50%;transform:translateX(-50%);
+    width:10px;height:10px;border-radius:50%;
+    background:#1B2A6B;
+    box-shadow:0 1px 2px rgba(0,0,0,0.3);
+  }
+
+  .jb-note-composer{display:flex;flex-direction:column;align-items:center;gap:12px;}
+  .jb-note-toggle{
+    font-family:'Inter',sans-serif;font-size:14px;font-weight:600;
+    background:none;border:1.5px dashed #1B2A6B;color:#1B2A6B;
+    padding:10px 20px;border-radius:999px;cursor:pointer;
+  }
+  .jb-note-form{width:100%;max-width:320px;display:flex;flex-direction:column;gap:8px;}
+  .jb-note-form textarea{
+    width:100%;min-height:80px;resize:none;box-sizing:border-box;
+    font-family:'Inter',sans-serif;font-size:13px;
+    padding:12px;border-radius:8px;border:1px solid rgba(27,42,107,0.3);
+    background:#fff;color:#1B2A6B;
+  }
+  .jb-note-form-row{display:flex;justify-content:space-between;align-items:center;}
+  .jb-note-count{font-family:'Inter',sans-serif;font-size:11px;color:rgba(27,42,107,0.5);}
+  .jb-note-submit{
+    font-family:'Inter',sans-serif;font-size:13px;font-weight:600;
+    background:#1B2A6B;color:#E7E3DA;border:none;
+    padding:8px 18px;border-radius:999px;cursor:pointer;
+  }
+  .jb-note-submit:disabled{opacity:.5;cursor:default;}
+  .jb-note-error{font-family:'Inter',sans-serif;font-size:12px;color:#a33;margin:0;}
+</style>
+</head>
+<body>
+
+<section class="jb-prikbord" id="jb-prikbord-section">
+  <div class="jb-prikbord-inner">
+    <h2 class="jb-prikbord-title">Leave something behind, or contact me</h2>
+
+    <div class="jb-board" id="jb-board"></div>
+
+    <div class="jb-note-composer">
+      <button class="jb-note-toggle" id="jb-note-toggle" type="button">+ leave a note</button>
+      <div class="jb-note-form" id="jb-note-form" hidden>
+        <textarea id="jb-note-text" maxlength="140" placeholder="schrijf hier iets achter..."></textarea>
+        <input type="text" id="jb-note-hp" name="website" autocomplete="off" tabindex="-1" style="position:absolute;left:-9999px;">
+        <div class="jb-note-form-row">
+          <span class="jb-note-count" id="jb-note-count">140</span>
+          <button class="jb-note-submit" id="jb-note-submit" type="button">pin it</button>
+        </div>
+        <p class="jb-note-error" id="jb-note-error" hidden></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const SUPABASE_URL = "https://hrrzzncflibusgbqtjub.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_THjxLHRqVHuU8aoZhcKETQ_uV_XuugO";
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const board = document.getElementById("jb-board");
+const renderedIds = new Set();
+
+function renderNote(note) {
+  if (renderedIds.has(note.id)) return;
+  renderedIds.add(note.id);
+
+  const el = document.createElement("div");
+  el.className = "jb-note";
+  el.id = "jb-note-" + note.id;
+  el.style.left = note.left_pct + "%";
+  el.style.top = note.top_pct + "%";
+  el.style.setProperty("--jb-note-color", note.color);
+  el.style.setProperty("--jb-note-rot", note.rotation + "deg");
+  el.textContent = note.text;
+
+  board.appendChild(el);
+}
+
+async function loadNotes() {
+  const { data, error } = await supabase
+    .from("prikbord_notes")
+    .select("*")
+    .eq("hidden", false)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    console.error("Kon briefjes niet laden:", error);
+    return;
+  }
+  data.forEach(renderNote);
+}
+
+function subscribeToNewNotes() {
+  supabase
+    .channel("prikbord_notes_changes")
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "prikbord_notes" },
+      (payload) => {
+        if (!payload.new.hidden) renderNote(payload.new);
+      }
+    )
+    .subscribe();
+}
+
+loadNotes();
+subscribeToNewNotes();
+
+const toggleBtn = document.getElementById("jb-note-toggle");
+const form = document.getElementById("jb-note-form");
+const textarea = document.getElementById("jb-note-text");
+const honeypot = document.getElementById("jb-note-hp");
+const count = document.getElementById("jb-note-count");
+const submitBtn = document.getElementById("jb-note-submit");
+const errorEl = document.getElementById("jb-note-error");
+
+toggleBtn.addEventListener("click", () => {
+  form.hidden = !form.hidden;
+  if (!form.hidden) textarea.focus();
+});
+
+textarea.addEventListener("input", () => {
+  count.textContent = String(140 - textarea.value.length);
+});
+
+let lastSubmitAt = 0;
+
+submitBtn.addEventListener("click", async () => {
+  errorEl.hidden = true;
+
+  if (honeypot.value) {
+    textarea.value = "";
+    form.hidden = true;
+    return;
+  }
+
+  const text = textarea.value.trim();
+  if (!text) return;
+
+  if (Date.now() - lastSubmitAt < 10000) {
+    errorEl.textContent = "Rustig aan, één momentje.";
+    errorEl.hidden = false;
+    return;
+  }
+
+  submitBtn.disabled = true;
+
+  const note = {
+    text: text.slice(0, 140),
+    color: ["#FFFFFF", "#F3E8DD", "#E3E8F0", "#F0E3E0"][Math.floor(Math.random() * 4)],
+    rotation: Math.round((Math.random() * 12 - 6) * 10) / 10,
+    left_pct: Math.round(Math.random() * 70 + 5),
+    top_pct: Math.round(Math.random() * 55 + 5)
+  };
+
+  const { error } = await supabase.from("prikbord_notes").insert(note);
+
+  submitBtn.disabled = false;
+
+  if (error) {
+    errorEl.textContent = "Dat lukte niet, probeer het nog eens.";
+    errorEl.hidden = false;
+    console.error(error);
+    return;
+  }
+
+  lastSubmitAt = Date.now();
+  textarea.value = "";
+  count.textContent = "140";
+  form.hidden = true;
+});
+</script>
+</body>
+</html>
